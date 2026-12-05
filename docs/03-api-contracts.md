@@ -41,7 +41,7 @@ Semua response sukses dan error mengikuti format seragam:
   "ok": false,
   "error": {
     "code": "QUOTA_EXCEEDED",
-    "message": "Kuota 3 sesi mingguan akun Free telah habis. Upgrade ke Premium untuk latihan tanpa batas.",
+    "message": "Kuota 3 sesi mingguan akun Free telah habis. Upgrade ke Premium untuk sesi workout tanpa batas.",
     "details": {
       "weekly_used": 3,
       "weekly_limit": 3,
@@ -135,7 +135,7 @@ Semua response sukses dan error mengikuti format seragam:
 }
 ```
 
-### C. Program Latihan & Remote Pose Rules (`/programs`, `/pose-rules`)
+### C. Program Olahraga & Remote Pose Rules (`/programs`, `/pose-rules`)
 
 | Method & Path | Middleware | Ringkasan |
 | :--- | :--- | :--- |
@@ -149,7 +149,7 @@ Semua response sukses dan error mengikuti format seragam:
 | :--- | :--- | :--- |
 | `POST /api/v1/sessions/start` | Auth + Profile + Quota | Wajib untuk `free`/`trial` (opsional bagi `premium` jika online). Memvalidasi `access_state`, mereservasi 1 kuota (atau reuse tiket aktif untuk `exercise_id` yang sama `< 30 menit`), lalu mengembalikan **Signed Private R2 Video URL** (TTL 30–60m) + **Session Ticket JWT** |
 | `POST /api/v1/sessions/{ticket_id}/cancel` | Auth + Profile | Dipanggil jika user batal `< 60 detik` dengan `0 repetisi` — server otomatis me-refund 1 kuota yang terpakai |
-| `POST /api/v1/sessions` | Auth + Profile + Ticket/Lease | Sinkronisasi hasil sesi latihan dari Flutter (wajib menyertakan `ticket_id` untuk Free/Trial, atau `offline_lease_token` untuk Premium offline; idempoten via `client_session_uuid`) |
+| `POST /api/v1/sessions` | Auth + Profile + Ticket/Lease | Sinkronisasi hasil sesi workout dari Flutter (wajib menyertakan `ticket_id` untuk Free/Trial, atau `offline_lease_token` untuk Premium offline; idempoten via `client_session_uuid`) |
 | `GET /api/v1/sessions/history` | Auth + Profile | Riwayat sesi terpaginasi + ringkasan penggunaan kuota minggu berjalan |
 | `POST /api/v1/telemetry/pose-upload-url` | Auth + Profile | Cek konsen aktif `opt_in_pose_telemetry` → kembalikan Presigned PUT URL Cloudflare R2 (berlaku 5 menit, maksimal 2 MB) |
 
@@ -230,7 +230,7 @@ Semua response sukses dan error mengikuti format seragam:
 
 | Method & Path | Middleware | Ringkasan |
 | :--- | :--- | :--- |
-| `GET /api/v1/progress/dashboard` | Auth + Profile | Ringkasan mingguan (sesi selesai, total menit, streak, sisa kuota Free, rekomendasi latihan hari ini) |
+| `GET /api/v1/progress/dashboard` | Auth + Profile | Ringkasan mingguan (sesi selesai, total menit, streak, sisa kuota Free, rekomendasi workout hari ini) |
 | `GET /api/v1/progress/weekly-reports` | Auth + Profile | Daftar laporan mingguan hasil scoring ONNX (Free: ringkasan dasar; Premium: faktor detail + tren) |
 | `GET /api/v1/progress/weekly-reports/latest` | Auth + Profile | Laporan minggu terakhir + `progress_score`, `trend`, `top_factors`, `narrative_text` |
 

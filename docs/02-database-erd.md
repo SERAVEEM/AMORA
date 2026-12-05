@@ -325,7 +325,7 @@ erDiagram
 16. **`tier_quota_policies`**, **`quota_usage_windows`**, & **`session_tickets`** *(Metered Freemium Engine)*
     - `tier_quota_policies`: `UNIQUE (tier, feature_code)`, mendefinisikan batas server-driven (`free | trial | premium`) untuk `video_pose_session`, `chatbot_message`, `food_scan`, dan `weekly_report` (`quota_limit NULL` = unlimited, `window_type`: `daily | weekly`, `catalog_scope`: `basic | full`, `allow_offline_lease BOOLEAN`).
     - `quota_usage_windows`: `UNIQUE (user_id, feature_code, window_key)` (mis. `2026-W49` atau `2026-12-05`), menyimpan `used_count` dan `resets_at`. Valkey mem-mirror counter aktif (`quota:{user_id}:{feature}:{window_key}`) untuk operasi atomik `INCR`/`DECR` yang cepat sementara PostgreSQL menjadi ledger tahan lama.
-    - `session_tickets`: mencatat tiket mulai latihan `POST /sessions/start` (`status`: `reserved | consumed | refunded | expired`), termasuk pelacakan reuse 30 menit dan auto-refund jika batal `< 60 detik`.
+    - `session_tickets`: mencatat tiket mulai sesi workout `POST /sessions/start` (`status`: `reserved | consumed | refunded | expired`), termasuk pelacakan reuse 30 menit dan auto-refund jika batal `< 60 detik`.
 17. **`b2b_clinics`** & **`clinic_vouchers`**
     - Mengelola paket langganan RSIA/klinik (\$250/bulan) dan kode QR/voucher aktivasi untuk pasien.
 18. **`nutrition_logs`** *(Hook Phase 2 AI-4 Food Scan)*

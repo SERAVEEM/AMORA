@@ -11,7 +11,7 @@ Sebelum masuk ke topologi teknis, tim mengunci **Proposal PDF IBPC 2026** sebaga
 - **Baseline Terkunci (IBPC 2026)**: Modal awal bootstrap **Rp 97 juta**, anggaran infrastruktur Year 1 **\$600/tahun (~Rp 800 ribu/bulan)** untuk **2.000 free users + 100 paying subscribers (\$7/bulan atau \$60/tahun) + 1 kontrak B2B klinik (\$250/bulan)**, dengan proyeksi Year 5 mencapai **56.000 active users** (2.600 paying + 10 klinik B2B).
 - **Item CSV Lama yang Tidak Dipakai**: File CSV keuangan terdahulu mencantumkan *Computer server* Rp 150 juta (on-premise) dan *Voice API License (SER)* Rp 27 juta/bulan (sisa konsep mental health 2024). Keduanya **digantikan** oleh:
   1. **Single VPS Jakarta + Cloudflare R2** (biaya Year 1 hanya ~\$20–30/bulan, masih menyisakan ruang untuk kuota Gemini API).
-  2. **Audio koreksi latihan lokal** berupa klip suara Bahasa Indonesia terkompresi di aset aplikasi + *on-device TTS* (**\$0/bulan**).
+  2. **Audio koreksi workout lokal** berupa klip suara Bahasa Indonesia terkompresi di aset aplikasi + *on-device TTS* (**\$0/bulan**).
 
 ---
 
@@ -108,13 +108,13 @@ flowchart LR
 
 - **Throttling 10–15 FPS**: Gerakan senam/yoga prenatal bersifat pelan dan terkontrol. Menurunkan sampling dari 30 FPS ke 10–15 FPS pada resolusi **480p** memangkas beban CPU/GPU hingga >50% sambil menjaga akurasi koreksi postur.
 - **Eksekusi di Background Isolate**: Ekstraksi 33 landmark dan evaluasi sudut/classifier TFLite berjalan di *Isolate* terpisah dengan delegasi hardware (GPU/NNAPI Android, CoreML iOS, fallback XNNPACK) agar *frame rate* UI Flutter tetap 60 FPS.
-- **Offline-First & Idempoten**: Setiap sesi latihan menghasilkan `session_uuid` di sisi klien dan disimpan ke **Drift (SQLite)** lebih dulu. Jika sinyal terputus di rumah, user tetap bisa menyelesaikan sesi dan menyinkronkan ringkasan saat koneksi pulih tanpa duplikasi data.
+- **Offline-First & Idempoten**: Setiap sesi workout menghasilkan `session_uuid` di sisi klien dan disimpan ke **Drift (SQLite)** lebih dulu. Jika sinyal terputus di rumah, user tetap bisa menyelesaikan sesi dan menyinkronkan ringkasan saat koneksi pulih tanpa duplikasi data.
 
 ---
 
 ## 4. Alur Data & Request Kunci
 
-### A. Sesi Latihan Real-Time & Opt-In Data Flywheel
+### A. Sesi Workout Real-Time (Inference-Only) & Opt-In Data Flywheel
 
 ```mermaid
 sequenceDiagram
@@ -125,13 +125,13 @@ sequenceDiagram
     participant R2 as Cloudflare R2 (Private)
     participant DB as PostgreSQL + Valkey
 
-    Note over App,API: Pra-latihan (Discovery & Entitlement Gating)
+    Note over App,API: Pra-workout (Discovery & Entitlement Gating)
     App->>API: GET /api/v1/me/entitlements & GET /api/v1/programs
     API-->>App: Tier, kuota tersisa, access_state per program, & Offline Lease (khusus Premium)
     App->>API: GET /api/v1/pose-rules?trimester=2 (ETag)
     API-->>App: JSON aturan sendi tervalidasi OB/GYN (304 jika sama)
 
-    Note over App,R2: Mulai Latihan (Anti-Bypass Quota & Private Video)
+    Note over App,R2: Mulai Sesi Workout (Anti-Bypass Quota & Private Video)
     alt Tier Free atau Trial (Wajib Online Start Ticket)
         App->>API: POST /api/v1/sessions/start (exercise_id)
         API->>DB: Cek tier & reservasi kuota di Valkey/PG (atau reuse tiket <30m)
@@ -141,7 +141,7 @@ sequenceDiagram
         App->>App: Verifikasi Signed Offline Lease lokal di Flutter
     end
 
-    Note over User,App: Selama Latihan (100% On-Device, Tahan Putus Sinyal)
+    Note over User,App: Selama Sesi Workout (100% On-Device Inference-Only, Tahan Putus Sinyal)
     loop Setiap ~80-100ms (10-15 FPS)
         User->>App: Frame kamera 480p (hanya di RAM)
         App->>App: Ekstraksi 33 landmarks + cek sudut/TFLite
@@ -149,7 +149,7 @@ sequenceDiagram
     end
     Note right of App: Frame video langsung dibuang dari RAM
 
-    Note over App,DB: Pasca-Latihan (Async Sync atau Grace Cancel <60s)
+    Note over App,DB: Pasca-Workout (Async Sync atau Grace Cancel <60s)
     alt Batal <60 detik & 0 repetisi
         App->>API: POST /api/v1/sessions/{ticket_id}/cancel
         API->>DB: Refund 1 kuota di Valkey & PostgreSQL
@@ -245,7 +245,7 @@ sequenceDiagram
 | **F2: AI Pose Correction** | 100% on-device + remote JSON rules + start ticket/lease + opt-in telemetry | Custom model MoveNet/BlazePose hasil re-training flywheel |
 | **F3: Trimester Program** | T1, T2, T3 (Private R2 Signed URL: Basic Free vs Full Library Trial/Premium) | Postpartum Recovery (Minggu 1–Bulan 6) & Pregnancy Readiness |
 | **F4: Progress & Weekly ML** | Dashboard sesi + Weekly Progress ML (`.onnx` di Rust, Basic Free vs Detail Paid) | Export PDF untuk dibawa kontrol ke OB/GYN |
-| **F5: Daily Reminders** | Durable Workflows + FCM (jadwal, 3-day, Day-14 nudge) | Adaptif berdasarkan jam latihan historis user |
+| **F5: Daily Reminders** | Durable Workflows + FCM (jadwal, 3-day, Day-14 nudge) | Adaptif berdasarkan jam olahraga historis user |
 | **F6: Freemium & Billing** | 3-Tier Server-Driven (`free` 3 sesi/mgg, `trial` 7 hari, `premium`), RevenueCat + B2B voucher | Portal web B2B RSIA mandiri & AMORA Challenge berbayar |
 | **F7: Maternal Chatbot** | Semua tier dapat akses (Free 5/hari, Trial 25/hari, Premium 100/hari) + RAG + Red-Flag Bypass | Fine-tuned SFT tone empatik opsional di Vertex AI |
 | **F8: Food Scan (Nutrition)** | *Kontrak API & kuota (`3/mgg` Free, `5/hari` Trial, `15/hari` Premium) sudah disiapkan* | Aktif penuh via Gemini Vision + database TKPI Kemenkes |

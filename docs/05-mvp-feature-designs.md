@@ -30,18 +30,18 @@ flowchart LR
 
 ## F2 — Real-Time AI Motion Correction (On-Device)
 
-### State Machine Sesi Latihan di Flutter
+### State Machine Sesi Workout di Flutter
 
 ```mermaid
 stateDiagram-v2
-    [*] --> CheckingEntitlement: Buka detail latihan
+    [*] --> CheckingEntitlement: Buka detail workout
     CheckingEntitlement --> RequestStartTicket: Free atau Trial (wajib online)
     CheckingEntitlement --> VerifyOfflineLease: Premium (cek 7-day lease lokal)
     RequestStartTicket --> CameraSetup: Dapat Signed R2 Video URL + Ticket
     RequestStartTicket --> PaywallQuota: Kuota 3/minggu habis -> CTA Trial/Upgrade
     VerifyOfflineLease --> CameraSetup: Lease valid (bisa pakai video pre-cache)
     CameraSetup --> Calibrating: Izin kamera OK & posisi tubuh penuh terlihat
-    Calibrating --> ActiveWorkout: Countdown 3-2-1 selesai (100% On-Device)
+    Calibrating --> ActiveWorkout: Countdown 3-2-1 selesai (100% On-Device Inference)
     ActiveWorkout --> Paused: User jeda / gangguan panggilan
     Paused --> ActiveWorkout: Lanjutkan
     ActiveWorkout --> GraceCancel: User batal < 60 detik & 0 repetisi
@@ -54,8 +54,8 @@ stateDiagram-v2
 ```
 
 ### Detail Implementasi & Edge Cases
-- **Kalibrasi Awal (Body-In-Frame Check)**: Sebelum timer latihan dimulai, `PoseEngine` memastikan landmark bahu, pinggul, dan pergelangan kaki terdeteksi dengan `visibility > 0.6` minimal 1 detik agar user tidak memulai dengan kamera terpotong.
-- **Kontraindikasi Medis**: Jika profil user memiliki flag medis (mis. `placenta_previa` atau `hypertension`), latihan berisiko tinggi otomatis disembunyikan atau menampilkan banner wajib konsultasi dokter terlebih dahulu.
+- **Kalibrasi Awal (Body-In-Frame Check)**: Sebelum timer workout dimulai, `PoseEngine` memastikan landmark bahu, pinggul, dan pergelangan kaki terdeteksi dengan `visibility > 0.6` minimal 1 detik agar user tidak memulai dengan kamera terpotong.
+- **Kontraindikasi Medis**: Jika profil user memiliki flag medis (mis. `placenta_previa` atau `hypertension`), gerakan berisiko tinggi otomatis disembunyikan atau menampilkan banner wajib konsultasi dokter terlebih dahulu.
 - **Hackathon Shortcut**: Jika model klasifikasi TFLite belum selesai di-tuning saat demo, `MlKitTflitePoseEngine` tetap berjalan penuh dengan evaluator aturan sudut sendi berbasis JSON (`joint_rules`) saja — antarmuka Flutter dan backend tidak berubah sama sekali.
 
 ---
@@ -63,7 +63,7 @@ stateDiagram-v2
 ## F3 — Trimester Exercise Program (T1 / T2 / T3)
 
 - **Kurasi & Gating Medis**: Di PostgreSQL, baris `programs` dan `exercise_pose_rules` wajib memiliki kolom `validated_by_doctor` dan `approved_at` sebelum `published_at` bisa diaktifkan (sesuai Stage 3 non-negotiable pada Production Process proposal).
-- **Private Video Playback & Tier Gating**: Bucket video Cloudflare R2 bersifat **privat**. Flutter FE menampilkan status tiap item dari `access_state` (`available | locked_tier | quota_exhausted`). Saat latihan dimulai, backend menerbitkan **Signed Private R2 URL** berbatas waktu (30–60 menit). Hanya tier **Premium** yang diizinkan melakukan *pre-cache* video terenkripsi ke storage lokal untuk latihan offline.
+- **Private Video Playback & Tier Gating**: Bucket video Cloudflare R2 bersifat **privat**. Flutter FE menampilkan status tiap item dari `access_state` (`available | locked_tier | quota_exhausted`). Saat sesi workout dimulai, backend menerbitkan **Signed Private R2 URL** berbatas waktu (30–60 menit). Hanya tier **Premium** yang diizinkan melakukan *pre-cache* video terenkripsi ke storage lokal untuk workout offline.
 - **Pembatasan Katalog**: Program dasar per trimester terbuka untuk `free` (dibatasi kuota 3 sesi/minggu); pustaka lengkap (*full library*) terbuka penuh untuk `trial` dan `premium`.
 
 ---
@@ -118,7 +118,7 @@ Seluruh user tetap dapat mengakses semua fitur AI, dengan batasan jumlah/frekuen
 | Kemampuan / Fitur AI | `free` Tier | `trial` (7-Day Free Trial) | `premium` (\$7/bln atau B2B Voucher) |
 | :--- | :--- | :--- | :--- |
 | **Katalog Video (Private R2 Signed URL)** | Basic per trimester | **Full Library** | **Full Library + Offline Pre-Cache** |
-| **AI-2 Pose Correction + Video Latihan** | **3 sesi / minggu** (Online Start Ticket) | **Unlimited** (Online Start Ticket) | **Unlimited + 7-Day Offline Lease** |
+| **AI-2 Pose Correction + Video Workout** | **3 sesi / minggu** (Online Start Ticket) | **Unlimited** (Online Start Ticket) | **Unlimited + 7-Day Offline Lease** |
 | **AI-1 Maternal Chatbot** | **5 pesan / hari** (+ Red-Flag bebas kuota) | **25 pesan / hari** (anti-abuse Gemini) | **100 pesan / hari** (fair-use tinggi) |
 | **AI-3 Weekly Progress ML** | **1× / minggu (Ringkasan Skor)** | **Full Detail + Faktor Pendorong** | **Full Detail + Riwayat Lengkap** |
 | **AI-4 Food Scan (Phase 2)** | **3 scan / minggu** | **5 scan / hari** | **15 scan / hari** |

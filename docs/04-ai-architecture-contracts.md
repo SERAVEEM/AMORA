@@ -87,7 +87,7 @@ Kamu adalah AMORA Companion, asisten edukasi kebugaran & kesehatan maternal yang
 
 ### Kontrak Antarmuka di Flutter (Decoupled dari UI)
 
-UI latihan Flutter dan Riverpod state **dilarang** memanggil `google_mlkit` atau `tflite_flutter` secara langsung. Semua interaksi melalui antarmuka abstrak:
+UI sesi workout Flutter dan Riverpod state **dilarang** memanggil `google_mlkit` atau `tflite_flutter` secara langsung. Semua interaksi melalui antarmuka abstrak:
 
 ```dart
 abstract class PoseEngine {
@@ -101,7 +101,11 @@ abstract class PoseEngine {
 *(Keterangan: `SessionAuthorization` berisi `SessionTicket` dari `POST /sessions/start` untuk tier `free`/`trial`, atau `OfflineEntitlementLease` bertanda tangan kriptografis 7 hari untuk tier `premium`.)*
 
 - **Default Adapter MVP**: `MlKitTflitePoseEngine` menggunakan `google_mlkit_pose_detection` (menghasilkan 33 landmark BlazePose on-device Android/iOS) + evaluator aturan sudut Dart + model klasifikasi TFLite ringan (`tflite_flutter`).
-- **Opsi Swap AI Engineer (Phase 2)**: AI Engineer dapat mengganti implementasi internal ke MediaPipe Tasks native (via MethodChannel) atau MoveNet TFLite custom hasil re-training tanpa menyentuh halaman latihan Flutter.
+- **Opsi Swap AI Engineer (Phase 2)**: AI Engineer dapat mengganti implementasi internal ke MediaPipe Tasks native (via MethodChannel) atau MoveNet TFLite custom hasil *offline re-training* tanpa menyentuh halaman workout Flutter.
+
+### Siklus Model AI-2: Production Inference-Only vs Offline Re-Training
+- **Produksi (HP User — 100% Inference-Only)**: Selama sesi workout, aplikasi **hanya menjalankan *inference*** memakai model `.tflite` yang sudah dibekukan (*frozen*). Tidak ada proses *training* atau modifikasi bobot model di HP pengguna.
+- **Offline Re-Training & Distribusi**: Data koordinat anonim hasil *opt-in* di Cloudflare R2 diambil dan dilatih ulang **100% secara *offline*** oleh AI Engineer (GPU lokal / Colab) → divalidasi dokter OB/GYN → didistribusikan sebagai **bundled asset pada App Release (Play Store / App Store)** di Phase 1 (sementara ambang sudut JSON `exercise_pose_rules` tetap di-sync otomatis tanpa rilis ulang app; opsi OTA `.tflite` dari R2 dicadangkan untuk Phase 2/3).
 
 ### Anggaran Resource & Guardrail HP Mid-Range (Android RAM 4 GB)
 

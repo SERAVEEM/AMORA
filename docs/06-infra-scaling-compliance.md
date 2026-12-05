@@ -24,7 +24,7 @@ flowchart TB
 ### Spesifikasi Minimal & Blueprint `docker-compose.yml`
 
 - **VPS Spec Phase 1**: 4 vCPU, 8 GB RAM, 80–100 GB NVMe SSD, lokasi Jakarta (~\$18–25/bulan).
-- **Cloudflare R2**: Free tier mencakup 10 GB storage & **\$0 egress fee** (video latihan + dataset opt-in).
+- **Cloudflare R2**: Free tier mencakup 10 GB storage & **\$0 egress fee** (video workout + dataset opt-in).
 - **Firebase FCM**: Gratis hingga 50.000+ MAU untuk push notifications.
 
 ```yaml
@@ -94,7 +94,7 @@ volumes:
 
 Tim tidak melakukan *premature optimization* — upgrade dari Phase 1 ke Phase 2 baru dilakukan jika **salah satu** metrik nyata berikut tercapai selama 7 hari berturut-turut:
 
-1. **CPU VPS** rata-rata > 65% atau **RAM** terpakai > 75% pada jam puncak latihan (06:00–09:00 & 16:00–20:00 WIB).
+1. **CPU VPS** rata-rata > 65% atau **RAM** terpakai > 75% pada jam puncak sesi workout (06:00–09:00 & 16:00–20:00 WIB).
 2. **p95 API Latency** > 250ms untuk endpoint non-LLM (`/sessions`, `/programs`, `/progress`).
 3. **PostgreSQL Connection Pool** saturasi > 75% atau ukuran index `pgvector` melebihi alokasi shared buffers.
 4. **Pendanaan Seed Round / Kontrak B2B RSIA aktif**: Kewajiban SLA 99.9% dari rumah sakit mitra memicu pemisahan Managed Cloud SQL HA sejak awal kontrak.
