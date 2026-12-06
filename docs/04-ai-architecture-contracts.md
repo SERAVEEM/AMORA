@@ -4,11 +4,11 @@
 
 ---
 
-## 1. Peta Keempat Komponen AI & Data Flywheel
+## 1. Peta Komponen AI & Data Flywheel
 
 ```mermaid
 flowchart LR
-    Pose["AI-2 Pose Correction\n(On-Device Flutter)"] -->|"Post-session summary"| DB["PostgreSQL 16\n(Sessions & Metrics)"]
+    Pose["AI-2 Pose Correction\n(On-Device Flutter)"] -->|"Post-session summary & MET outtake"| DB["PostgreSQL 16\n(Sessions, Metrics & TKPI)"]
     Pose -->|"Opt-in Wi-Fi JSON Landmarks"| R2["Cloudflare R2\n(Anonymized Dataset)"]
     R2 -->|"Offline Re-training"| Pose
 
@@ -16,15 +16,17 @@ flowchart LR
     Weekly -->|"Score, Trend & Factors"| Reports["weekly_reports\n(PostgreSQL)"]
     Reports -->|"User Context Injection"| Chat["AI-1 Maternal Chatbot\n(Gemini + RAG + Guardrail)"]
 
-    Food["AI-4 Food Scan (Phase 2)\n(Gemini Vision + TKPI)"] -->|"Nutrition Summary"| Chat
+    Food["AI-4 Nutrition Detection\n(Gemini Vision + TKPI)"] -->|"Calorie & Nutrient Intake"| DB
+    DB -->|"Outtake vs Intake + Rule Gizi"| Meal["AI-5 Adaptive Meal Plan\n(Rule-Based + Structured Gemini)"]
 ```
 
-| Komponen | Lokasi Eksekusi | Fase Rilis | Akses Tier (Metered) | Status Batas Kontrak |
-| :--- | :--- | :--- | :--- | :--- |
-| **AI-1 Chatbot** | Laravel Rust → Gemini API + `pgvector` | Phase 1 | Free `5/hari`, Trial `25/hari`, Premium `100/hari` (Red-Flag selalu bebas kuota) | Rust traits: `ChatGateway`, `KnowledgeRetriever`, `RedFlagGuardrail` |
-| **AI-2 Pose Correction** | 100% On-Device (Flutter Isolate) | Phase 1 | Free `3 sesi/mgg` (Start Ticket), Trial/Premium `Unlimited` (+7d Offline Lease utk Premium) | Dart abstract class: `PoseEngine` + versi JSON `exercise_pose_rules` |
-| **AI-3 Weekly Progress ML** | Embedded ONNX di binary Laravel Rust | Phase 1 | Free `Basic`, Trial & Premium `Full Detail + Factors` | Rust trait: `ProgressScorer` + fixed 12-feature schema `v1` |
-| **AI-4 Food Scan** | Laravel Rust → Gemini Vision + TKPI | Phase 2 | Free `3/mgg`, Trial `5/hari`, Premium `15/hari` | Reuse `ChatGateway` + kontrak `NutritionAnalyzer` |
+| Komponen | Lokasi Eksekusi | Akses Tier (Metered) | Status Batas Kontrak |
+| :--- | :--- | :--- | :--- |
+| **AI-1 Chatbot** | Laravel Rust → Gemini API + `pgvector` | Free `5/hari`, Trial `25/hari`, Premium `100/hari` (Red-Flag selalu bebas kuota) | Rust traits: `ChatGateway`, `KnowledgeRetriever`, `RedFlagGuardrail` |
+| **AI-2 Pose Correction** | 100% On-Device (Flutter Isolate) | Free `3 sesi/mgg` (Start Ticket), Trial/Premium `Unlimited` (+7d Offline Lease utk Premium) | Dart abstract class: `PoseEngine` + versi JSON `exercise_pose_rules` |
+| **AI-3 Weekly Progress ML** | Embedded ONNX di binary Laravel Rust | Free `Basic`, Trial & Premium `Full Detail + Factors` | Rust trait: `ProgressScorer` + fixed 12-feature schema `v1` |
+| **AI-4 Nutrition Detection** | Laravel Rust → Gemini Vision + TKPI Kemenkes RI | Free `3/mgg`, Trial `5/hari`, Premium `15/hari` | Shared `GeminiGateway` + kontrak `NutritionAnalyzer` (`multipart/form-data ≤ 500 KB`) |
+| **AI-5 Adaptive Meal Plan** | Laravel Rust (Rule-Based Gizi + Structured Gemini) | Free `3/mgg`, Trial `5/hari`, Premium `Unlimited` | Shared `GeminiGateway` (terpisah dari Chatbot RAG) + `MealPlanRecommender` |
 
 ---
 
@@ -115,8 +117,9 @@ abstract class PoseEngine {
 | Sampling Rate Inference | **10–15 FPS** (throttle frame) | Gerakan prenatal pelan; hemat CPU/baterai >50% dibanding 30 FPS |
 | Threading | **Background Isolate + GPU/NNAPI/CoreML** | UI thread tetap 60 FPS; fallback XNNPACK CPU jika GPU delegate tidak kompatibel |
 | Peak RAM Tambahan | **≤ 120 MB** | Aman berjalan di HP Android RAM 4 GB |
-| Latency Per Frame | **≤ 15 ms** (ekstraksi + rule check) | Koreksi terasa instan saat ibu bergerak |
-| Feedback Debounce | **Minimal jeda 2.5 detik** per `rule_code` | Mencegah audio koreksi berulang-ulang terlalu cepat |
+| Latency Per Frame | **< 50 ms** (target tipikal ≤ 15 ms di HP mid-range) | Koreksi visual terasa instan tanpa lag |
+| Feedback Debounce (Audio) | **Minimal jeda 2.5–3 detik** per `rule_code` | Mencegah klip audio / TTS Bahasa Indonesia saling bertumpuk |
+| Estimasi Calorie Outtake | **Rumus `MET × durasi × berat badan`** | Akurat tanpa butuh smartwatch; sensor detak jantung (Health Connect / HealthKit) bersifat opsional |
 
 ### Kontrak Skema JSON `exercise_pose_rules` (Remote-Synced)
 
@@ -184,7 +187,7 @@ Hanya aktif jika user menyalakan toggle eksplisit (*Opt-In* di Pengaturan/Onboar
 
 ---
 
-## 5. AI-4: Food Scan / AI Nutrition (Blueprint Phase 2)
+## 5. AI-4 & AI-5: Nutrition Detection (TKPI) & Adaptive Meal Plan
 
-- **Eksekusi**: Flutter upload foto makanan lewat Presigned URL R2 (atau multipart terkompresi ≤ 500 KB) → Laravel Rust memanggil **Gemini Vision** dengan *structured JSON output* → memetakan item makanan Indonesia (mis. *rendang, tempe, bayam, susu ibu hamil*) ke tabel referensi lokal **TKPI Kemenkes**.
-- **Output Kontrak**: Estimasi porsi + `protein_g`, `calcium_mg`, `iron_mg`, `folate_mcg`, `kcal`, dan `confidence_score`, yang langsung dibandingkan terhadap kebutuhan harian ibu hamil di mockup tab Nutrition (`Protein 70/90g`, `Calcium 800/1200mg`, `Iron 18/27mg`).
+- **AI-4 Nutrition Detection**: Flutter mengirim foto makanan lewat `multipart/form-data` terkompresi (≤ 500 KB) → Laravel Rust memanggil **Gemini Vision** (via `GeminiGateway`) dengan *structured JSON output* → mencocokkan hidangan lokal (mis. *rendang, tempe, bayam, susu ibu hamil*) ke tabel **`tkpi_foods` (TKPI Kemenkes RI)** untuk menghitung `calories_kcal`, `protein_g`, `calcium_mg`, `iron_mg`, dan `folate_mcg`.
+- **AI-5 Adaptive Meal Plan Engine**: Membaca *calorie outtake* (`workout_sessions`) dan *calorie intake* (`nutrition_logs`) terhadap kebutuhan energi trimester, lalu menerapkan *Rule-Based Gizi* + panggilan langsung ke **Structured LLM (`GeminiGateway`)** — **tidak melewati Chatbot RAG** — untuk menyusun menu adaptif pencegah defisit kalori.

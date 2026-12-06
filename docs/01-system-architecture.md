@@ -21,50 +21,59 @@ Sebelum masuk ke topologi teknis, tim mengunci **Proposal PDF IBPC 2026** sebaga
 flowchart TD
     subgraph Client["Mobile Client (Flutter Android & iOS)"]
         UI["UI & Riverpod State\n(Entitlement-Aware Views)"]
-        Pose["On-Device AI-2: PoseEngine\n(ML Kit 33 Landmarks + TFLite Classifier)"]
+        Pose["On-Device AI-2: PoseEngine\n(MediaPipe Pose Landmarker — 33 Landmarks, <50ms)"]
+        NutriCapture["Nutrition Photo Capture\n(1 Foto -> Multimodal Vision)"]
         Drift["Drift SQLite\n(Rules Cache, Offline Lease, Session Queue)"]
         Sec["flutter_secure_storage\n(JWT, Refresh Token, Offline Lease Key)"]
     end
 
     subgraph Edge["Edge, CDN & Reverse Proxy"]
-        R2["Cloudflare R2 (Private Bucket + Signed URLs)\n(Video HLS/MP4, Model, Opt-in Landmarks)"]
+        R2["Cloudflare R2 (Private Bucket + Signed URLs)\n(Video Workout Privat & Opt-in Landmarks)"]
         Caddy["Caddy Reverse Proxy\n(TLS 1.3 Auto-HTTPS)"]
     end
 
     subgraph Backend["Single VPS Jakarta — Laravel Rust Unified Binary (Axum + Tokio)"]
         API["REST API & Middleware\n(Auth, Profile Gate, Rate Limit)"]
         Quota["Entitlement & Quota Engine\n(3-Tier Policy: Free, Trial, Premium)"]
-        Guard["Deterministic Red-Flag Guardrail\n(Pre-Quota & Post-LLM Obstetric Safety)"]
-        RAG["ChatGateway + RAG Orchestrator"]
-        ONNX["Embedded ONNX Scorer\n(ort/tract — Weekly Progress ML)"]
+        Guard["Deterministic Red-Flag Guardrail\n(Pre-Quota & Post-LLM -> Sp.OG)"]
+        RAG["Maternal AI Chatbot\n(LLM + RAG — Trimester-Aware, NLP)"]
+        MealPlan["Adaptive Meal Plan Engine\n(Rule-Based Gizi + Structured LLM)\n(Calorie Outtake <-> Intake Balance)"]
+        NutriEngine["Nutrition Detection Engine\n(Multimodal Vision — TKPI Kemenkes RI)"]
+        ONNX["Embedded ONNX Scorer\n(Weekly Progress ML — ort/tract)"]
         Worker["Async Queue Worker &\nDurable Workflows"]
     end
 
     subgraph Data["Data Layer (VPS Jakarta)"]
-        PG["PostgreSQL 16 + pgvector + JSONB\n(Relational, Policies, Vector Chunks, Rules)"]
+        PG["PostgreSQL 16 + pgvector + JSONB\n(Relational, Vector Chunks, Rules, TKPI Kemenkes RI)"]
         Valkey["Valkey (Redis-compatible)\n(Entitlement Cache, Atomic Quota, Queue)"]
     end
 
     subgraph External["External Managed Services"]
-        Gemini["Google Gemini API\n(Chatbot Phase 1, Vision Phase 2)"]
+        Gemini["Google Gemini API\n(Chatbot NLP, Structured Meal Plan, & Nutrition Vision)"]
         RC["RevenueCat\n(Google Play Billing & Apple IAP)"]
-        Midtrans["Midtrans / Xendit\n(B2B Clinic & Web Checkout)"]
+        Midtrans["Midtrans (B2B Clinic & Web Checkout)"]
         FCM["Firebase Cloud Messaging\n(Push Notifications Only)"]
     end
 
-    UI -->|"Local Inference Only"| Pose
+    UI -->|"Local Inference Only (<50ms)"| Pose
+    UI --> NutriCapture
     UI --> Drift
     UI --> Sec
-    UI -->|"HTTPS Stream (via Signed URL from API)"| R2
-    Pose -->|"Opt-in Wi-Fi PUT (via Presigned URL from API)"| R2
+    UI -->|"HTTPS Stream (via Signed URL)"| R2
+    Pose -->|"Opt-in Wi-Fi PUT (via Presigned URL)"| R2
+    NutriCapture -->|"HTTPS Multipart (Foto <=500KB)"| Caddy
     UI -->|"HTTPS JSON (/api/v1/*)"| Caddy
     Caddy --> API
 
-    API --> Quota
-    API --> Guard
+    API -->|"Chat Request"| Guard
+    API -->|"Workout / Meal / Nutri"| Quota
     Guard -->|"Safe -> Check Quota"| Quota
     Quota --> RAG
+    Quota --> MealPlan
+    Quota --> NutriEngine
     RAG --> Gemini
+    MealPlan --> Gemini
+    NutriEngine --> Gemini
     API --> ONNX
     API --> Worker
 
@@ -72,6 +81,8 @@ flowchart TD
     Quota --> PG
     Quota --> Valkey
     RAG --> PG
+    MealPlan --> PG
+    NutriEngine --> PG
     Worker --> PG
     Worker --> Valkey
     Worker --> ONNX
@@ -80,6 +91,16 @@ flowchart TD
     RC -->|"Subscription Webhook"| Caddy
     Midtrans -->|"B2B Invoice Webhook"| Caddy
 ```
+
+### Ringkasan 5 Layer Arsitektur
+
+| Layer | Description |
+| :--- | :--- |
+| **Layer 1 – Mobile Client** | Flutter menjalankan *pose detection* MediaPipe (33 landmark, <50 ms) secara *inference-only* di perangkat tanpa video keluar server, mengirim foto makanan ke Backend, serta menyimpan data offline di Drift SQLite & token di `flutter_secure_storage`. |
+| **Layer 2 – Edge, CDN & Proxy** | Caddy mengelola TLS 1.3 & *routing traffic*; Cloudflare R2 menyimpan video workout privat & data pose anonim *opt-in* khusus via *Signed URL* dari Backend. |
+| **Layer 3 – Backend (VPS Jakarta)** | Satu binary **Laravel Rust** (Axum + Tokio) menjalankan REST API, *Entitlement/Quota Engine* (Free/Trial/Premium), *Red-Flag Guardrail*, *Chatbot RAG*, *Adaptive Meal Plan*, *Nutrition Detection*, *ONNX Scorer*, dan *Durable Workflows*. |
+| **Layer 4 – Data Layer** | PostgreSQL 16 + `pgvector` (data relasional, TKPI Kemenkes RI, & *vector search* RAG) dan Valkey (*cache entitlement* & *atomic quota counter*). |
+| **Layer 5 – External Services** | Google Gemini API (NLP, *Meal Plan*, & *Vision*), RevenueCat (IAP mobile), Midtrans (pembayaran B2B), dan Firebase FCM (*push notification*). |
 
 ### Mengapa Laravel Rust Single Binary?
 
@@ -248,5 +269,6 @@ sequenceDiagram
 | **F5: Daily Reminders** | Durable Workflows + FCM (jadwal, 3-day, Day-14 nudge) | Adaptif berdasarkan jam olahraga historis user |
 | **F6: Freemium & Billing** | 3-Tier Server-Driven (`free` 3 sesi/mgg, `trial` 7 hari, `premium`), RevenueCat + B2B voucher | Portal web B2B RSIA mandiri & AMORA Challenge berbayar |
 | **F7: Maternal Chatbot** | Semua tier dapat akses (Free 5/hari, Trial 25/hari, Premium 100/hari) + RAG + Red-Flag Bypass | Fine-tuned SFT tone empatik opsional di Vertex AI |
-| **F8: Food Scan (Nutrition)** | *Kontrak API & kuota (`3/mgg` Free, `5/hari` Trial, `15/hari` Premium) sudah disiapkan* | Aktif penuh via Gemini Vision + database TKPI Kemenkes |
+| **F8: Nutrition Detection (TKPI)** | Aktif via Gemini Vision + basis data **TKPI Kemenkes RI** (kuota `3/mgg` Free, `5/hr` Trial, `15/hr` Premium) | Barcode kemasan lokal & integrasi lab gizi |
+| **F9: Adaptive Meal Plan** | Rule-Based Gizi + Structured LLM (menyeimbangkan *calorie outtake* workout & *intake* makanan terhadap kebutuhan trimester) | Sinkronisasi menu harian dengan mitra katering/RSIA |
 | **Komunitas & Referral** | Hook schema `user_streaks` siap | Forum Premium termoderasi & +1 bulan gratis per referral |

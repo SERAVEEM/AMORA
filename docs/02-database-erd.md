@@ -20,7 +20,9 @@ erDiagram
     users ||--o{ chat_sessions : "starts"
     users ||--o{ weekly_reports : "receives"
     users ||--o| user_streaks : "tracks"
-    users ||--o{ nutrition_logs : "logs_phase2"
+    users ||--o{ nutrition_logs : "logs"
+    users ||--o{ meal_plans : "receives"
+    tkpi_foods ||--o{ nutrition_logs : "references"
 
     programs ||--o{ exercises : "contains"
     exercises ||--o{ exercise_pose_rules : "validated_by"
@@ -250,12 +252,36 @@ erDiagram
     nutrition_logs {
         uuid id PK
         uuid user_id FK
+        uuid tkpi_food_id FK
         string photo_r2_key
         jsonb detected_items
+        numeric calories_kcal
         numeric protein_g
         numeric calcium_mg
         numeric iron_mg
         timestamptz logged_at
+    }
+
+    tkpi_foods {
+        uuid id PK
+        string tkpi_code UK
+        string name_id
+        numeric energy_kcal
+        numeric protein_g
+        numeric calcium_mg
+        numeric iron_mg
+        numeric folate_mcg
+    }
+
+    meal_plans {
+        uuid id PK
+        uuid user_id FK
+        date plan_date
+        smallint trimester
+        numeric workout_outtake_kcal
+        numeric target_intake_kcal
+        jsonb recommended_meals
+        timestamptz generated_at
     }
 ```
 
@@ -328,8 +354,10 @@ erDiagram
     - `session_tickets`: mencatat tiket mulai sesi workout `POST /sessions/start` (`status`: `reserved | consumed | refunded | expired`), termasuk pelacakan reuse 30 menit dan auto-refund jika batal `< 60 detik`.
 17. **`b2b_clinics`** & **`clinic_vouchers`**
     - Mengelola paket langganan RSIA/klinik (\$250/bulan) dan kode QR/voucher aktivasi untuk pasien.
-18. **`nutrition_logs`** *(Hook Phase 2 AI-4 Food Scan)*
-    - Disiapkan dalam migrasi awal agar integrasi tab Nutrition pada mockup proposal langsung siap saat AI-4 diaktifkan di Phase 2.
+18. **`nutrition_logs`**, **`tkpi_foods`**, & **`meal_plans`** *(Nutrition Detection & Adaptive Meal Plan)*
+    - `tkpi_foods`: basis data pangan lokal resmi **TKPI Kemenkes RI** (`tkpi_code`, `energy_kcal`, `protein_g`, `calcium_mg`, `iron_mg`, `folate_mcg`).
+    - `nutrition_logs`: menyimpan hasil deteksi foto makanan (`detected_items`, `calories_kcal`, makronutrien/mikronutrien) yang dipetakan ke `tkpi_foods`.
+    - `meal_plans`: menyimpan rekomendasi menu adaptif harian (`recommended_meals` JSONB) berdasarkan keseimbangan *calorie outtake* (`workout_sessions`) vs *calorie intake* (`nutrition_logs`) terhadap kebutuhan energi trimester.
 
 ---
 

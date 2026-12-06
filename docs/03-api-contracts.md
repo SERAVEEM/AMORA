@@ -243,9 +243,11 @@ Semua response sukses dan error mengikuti format seragam:
 | `POST /api/v1/webhooks/revenuecat` | Authorization Header Shared Secret | Terima event `INITIAL_PURCHASE`, `RENEWAL`, `CANCELLATION`, `EXPIRATION`, `BILLING_ISSUE` |
 | `POST /api/v1/webhooks/midtrans` | SHA-512 Signature Verification | Terima status pelunasan invoice B2B klinik/RSIA → generate batch `clinic_vouchers` |
 
-### H. Kontrak Cadangan Phase 2 — AI-4 Food Scan (`/nutrition`)
+### H. Nutrition Detection (TKPI Kemenkes RI) & Adaptive Meal Plan (`/nutrition`, `/meal-plans`)
 
-> Belum aktif di UI Phase 1, namun disiapkan kontraknya agar tidak ada breaking change saat Phase 2 rilis:
-
-- `POST /api/v1/nutrition/scan`: Upload/referensi `photo_r2_key` → Gemini Vision + TKPI Kemenkes → kembalikan estimasi `detected_items[]`, `protein_g`, `calcium_mg`, `iron_mg`, `folate_mcg`, dan persentase kecukupan trimester.
-- `GET /api/v1/nutrition/daily-summary?date=YYYY-MM-DD`: Agregasi asupan harian dibanding target harian ibu hamil (mis. Protein 90g, Kalsium 1200mg, Zat Besi 27mg).
+| Method & Path | Middleware | Ringkasan |
+| :--- | :--- | :--- |
+| `POST /api/v1/nutrition/scan` | Auth + Profile + Quota | Upload foto makanan via `multipart/form-data` (terkompresi ≤ 500 KB) → Gemini Vision + lookup **TKPI Kemenkes RI** → kembalikan estimasi `detected_items[]`, `calories_kcal`, `protein_g`, `calcium_mg`, `iron_mg`, `folate_mcg`, & persentase kecukupan trimester |
+| `GET /api/v1/nutrition/daily-summary` | Auth + Profile | Query `?date=YYYY-MM-DD`. Agregasi asupan harian dibanding target gizi trimester (mis. Protein 90g, Kalsium 1200mg, Zat Besi 27mg) |
+| `GET /api/v1/meal-plans/adaptive` | Auth + Profile | Ambil rekomendasi menu adaptif hari ini (`meal_plans`) |
+| `POST /api/v1/meal-plans/generate` | Auth + Profile + Quota | Hitung keseimbangan *calorie outtake* (`workout_sessions`) vs *calorie intake* (`nutrition_logs`) + rule gizi trimester → panggil **Structured LLM** (langsung lewat `GeminiGateway`, terpisah dari Chatbot RAG) untuk menyusun menu pencegah defisit kalori |
